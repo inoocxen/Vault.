@@ -6,6 +6,7 @@
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
+    "start": "concurrently \"vite\" \"node server/server.js\"",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -34,15 +35,19 @@
       "allowElevation": true,
       "allowToChangeInstallationDirectory": false,
       "artifactName": "Vault_Setup.${ext}",
-      "shortcutName": "Vault."
+      "shortcutName": "Vault"
     }
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.0",
     "cors": "^2.8.6",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.5.2",
     "framer-motion": "^12.40.0",
+    "helmet": "^8.2.0",
     "lucide-react": "^1.17.0",
+    "morgan": "^1.11.0",
+    "papaparse": "^5.5.3",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "recharts": "^3.8.1",
