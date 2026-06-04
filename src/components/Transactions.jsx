@@ -6,10 +6,12 @@ import AnimatedList from './animations/AnimatedList';
 import AnimatedListItem from './animations/AnimatedListItem';
 import ConfirmModal from './ConfirmModal';
 import { useTransaction } from '../contexts/TransactionContext';
+import { useCurrency } from '../contexts/CurrencyContext';
 import CustomSelect from './CustomSelect';
 
 export default function Transactions() {
   const { transactions, deleteTransaction } = useTransaction();
+  const { formatCurrency } = useCurrency();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterWallet, setFilterWallet] = useState('All');
   const [filterType, setFilterType] = useState('All');
@@ -188,7 +190,7 @@ export default function Transactions() {
                         t.type === 'TRANSFER' ? 'text-gray-400' : (t.type === 'INCOME' ? 'text-green-400' : 'text-red-400')
                       }`}>
                         {t.type === 'INCOME' || (t.type === 'TRANSFER' && t.amount > 0) ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                        {t.type === 'INCOME' || (t.type === 'TRANSFER' && t.amount > 0) ? '+' : '-'}฿{Math.abs(t.amount).toLocaleString()}
+                        {t.type === 'INCOME' || (t.type === 'TRANSFER' && t.amount > 0) ? '+' : '-'}{formatCurrency(Math.abs(t.amount))}
                       </div>
                     </td>
                     <td className="px-6 py-4">

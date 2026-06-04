@@ -6,14 +6,18 @@ import { CurrencyProvider } from './contexts/CurrencyContext';
 import { CategoryProvider } from './contexts/CategoryContext';
 import { TransactionProvider } from './contexts/TransactionContext';
 
+import ErrorBoundary from './components/ErrorBoundary';
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <CurrencyProvider>
-      <CategoryProvider>
-        <TransactionProvider>
-          <App />
-        </TransactionProvider>
-      </CategoryProvider>
-    </CurrencyProvider>
+    <ErrorBoundary>
+      <CurrencyProvider>
+        <CategoryProvider>
+          <TransactionProvider>
+            <App />
+          </TransactionProvider>
+        </CategoryProvider>
+      </CurrencyProvider>
+    </ErrorBoundary>
   </StrictMode>,
 )

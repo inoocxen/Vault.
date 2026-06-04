@@ -1,16 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --color-dark-bg: #0A0A0A;
-  --color-dark-card: #121212;
-  --color-dark-border: #262626;
-  --color-text-primary: #f5f5f5;
-  --color-text-secondary: #a3a3a3;
-  --color-brand: #ffffff;
+  --color-dark-bg: #09090b;
+  --color-dark-card: #18181b;
+  --color-dark-border: #27272a;
+  --color-text-primary: #e4e4e7;
+  --color-text-secondary: #a1a1aa;
+  --color-brand: #10b981;
+  --color-brand-glow: rgba(16, 185, 129, 0.2);
 }
 
 body {
   background-color: var(--color-dark-bg);
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 30px 30px;
+  background-attachment: fixed;
   color: var(--color-text-primary);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -30,16 +36,23 @@ body {
 /* Base utility classes for borderless and minimal look */
 .glass-card {
   background-color: var(--color-dark-card);
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
   border: 1px solid var(--color-dark-border);
-  border-radius: 1rem;
+  border-radius: 0.5rem; /* sharper, more minimal edges */
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+}
+
+.glass-card:hover {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 10px var(--color-brand-glow);
 }
 
 input, button, select {
   outline: none;
 }
 input:focus {
-  border-color: #555;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 5px var(--color-brand-glow);
 }
 
 /* Hide Spinners for Input Type Number */

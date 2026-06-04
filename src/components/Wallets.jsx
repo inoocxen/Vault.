@@ -5,6 +5,7 @@ import AnimatedNumber from './animations/AnimatedNumber';
 import ConfirmModal from './ConfirmModal';
 import { apiFetch } from '../api';
 import { useTransaction } from '../contexts/TransactionContext';
+import { useCurrency } from '../contexts/CurrencyContext';
 import { motion } from 'framer-motion';
 import AnimatedList from './animations/AnimatedList';
 import AnimatedListItem from './animations/AnimatedListItem';
@@ -12,6 +13,7 @@ import CustomSelect from './CustomSelect';
 
 export default function Wallets() {
   const { transactions, addTransaction } = useTransaction();
+  const { formatCurrency, currentCurrency } = useCurrency();
   const [wallets, setWallets] = useState([]);
   const [categories, setCategories] = useState({ INCOME: [], EXPENSE: [], TRANSFER: [] });
   const [activeWalletId, setActiveWalletId] = useState('');
@@ -162,7 +164,7 @@ export default function Wallets() {
       <section className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <p className="text-text-secondary font-medium mb-2 uppercase tracking-wider text-sm">Total Net Worth</p>
-          <h2 className="text-5xl font-semibold"><AnimatedNumber prefix="฿" value={totalNetWorth} /></h2>
+          <h2 className="text-5xl font-semibold"><AnimatedNumber value={totalNetWorth} /></h2>
         </div>
         <motion.button 
           whileHover={{ scale: 1.05 }}
@@ -218,7 +220,7 @@ export default function Wallets() {
               </div>
               <div>
                 <p className="text-text-secondary text-sm mb-1">{wallet.name}</p>
-                <p className="text-2xl font-semibold text-white"><AnimatedNumber prefix="฿" value={wallet.balance} /></p>
+                <p className="text-2xl font-semibold text-white"><AnimatedNumber value={wallet.balance} /></p>
               </div>
             </motion.div>
           </AnimatedListItem>
@@ -241,7 +243,7 @@ export default function Wallets() {
                   value={transferForm.from}
                   onChange={(e) => setTransferForm({...transferForm, from: e.target.value})}
                   placeholder="Select Source"
-                  options={wallets.map(w => ({ value: w.id, label: `${w.name} (฿${w.balance})` }))}
+                  options={wallets.map(w => ({ value: w.id, label: `${w.name} (${formatCurrency(w.balance)})` }))}
                   required
                 />
               </div>
@@ -265,7 +267,7 @@ export default function Wallets() {
 
             <div className="flex gap-4">
               <div className="flex-1">
-                <label className="block text-xs font-medium text-text-secondary mb-2">Amount (฿)</label>
+                <label className="block text-xs font-medium text-text-secondary mb-2">Amount ({currentCurrency})</label>
                 <input 
                   type="number" 
                   value={transferForm.amount}
@@ -328,7 +330,7 @@ export default function Wallets() {
                     </div>
                   </div>
                   <div className={`font-medium text-sm ${activity.type === 'INCOME' || (activity.type === 'TRANSFER' && activity.amount > 0) ? 'text-green-400' : 'text-red-400'}`}>
-                    {activity.type === 'INCOME' || (activity.type === 'TRANSFER' && activity.amount > 0) ? '+' : '-'}฿{Math.abs(activity.amount).toLocaleString()}
+                    {activity.type === 'INCOME' || (activity.type === 'TRANSFER' && activity.amount > 0) ? '+' : '-'}{formatCurrency(Math.abs(activity.amount))}
                   </div>
                 </div>
               ))

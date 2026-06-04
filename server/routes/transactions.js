@@ -8,6 +8,9 @@ router.get('/', transactionsController.getTransactions);
 // POST /api/transactions
 router.post('/', transactionsController.createTransaction);
 
+// POST /api/transactions/batch
+router.post('/batch', transactionsController.batchCreateTransactions);
+
 // PUT /api/transactions/:id
 router.put('/:id', transactionsController.updateTransaction);
 

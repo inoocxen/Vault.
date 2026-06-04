@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Settings as SettingsIcon, 
   Tags, 
@@ -7,6 +7,7 @@ import {
   Pencil, 
   Trash2, 
   Download, 
+  Upload,
   AlertTriangle 
 } from 'lucide-react';
 import PageWrapper from './animations/PageWrapper';
@@ -14,6 +15,7 @@ import ConfirmModal from './ConfirmModal';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { useCategory } from '../contexts/CategoryContext';
 import CustomSelect from './CustomSelect';
+import Papa from 'papaparse';
 
 export default function Settings() {
   const [activeTab, setActiveTab] = useState('general');
@@ -97,6 +99,71 @@ export default function Settings() {
       console.error(e);
       window.location.reload();
     }
+  };
+
+  const fileInputRef = useRef(null);
+
+  const handleExportCSV = async () => {
+    try {
+      const txs = await import('../api').then(m => m.apiFetch('/transactions?limit=1000000'));
+      
+      const csvData = (txs || []).map(t => ({
+        Date: new Date(t.transaction_date).toISOString().split('T')[0],
+        Title: t.title,
+        Amount: t.amount,
+        Type: t.type,
+        Category: t.category_name || '',
+        Wallet: t.wallet_name || ''
+      }));
+
+      const csvString = Papa.unparse(csvData);
+      const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `vault_export_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error("Export failed:", err);
+      alert("Failed to export data.");
+    }
+  };
+
+  const handleImportCSV = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: async (results) => {
+        try {
+          const rows = results.data;
+          const payload = rows.map(row => ({
+            transaction_date: row.Date,
+            title: row.Title,
+            amount: parseFloat(row.Amount),
+            type: row.Type,
+            category_name: row.Category,
+            wallet_name: row.Wallet
+          }));
+
+          const response = await import('../api').then(m => m.apiFetch('/transactions/batch', {
+            method: 'POST',
+            body: JSON.stringify({ transactions: payload })
+          }));
+
+          alert(response.message || "Import successful!");
+          window.location.reload(); // Reload to refresh contexts and dashboard
+        } catch (err) {
+          console.error("Import failed:", err);
+          alert(err.message || "Failed to import data. Please check the CSV format.");
+        }
+      }
+    });
+    e.target.value = null; // reset input
   };
 
   const renderContent = () => {
@@ -343,15 +410,37 @@ export default function Settings() {
             <h3 className="text-xl font-medium text-white mb-6">Data & Export</h3>
             <div className="space-y-6">
               
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-[#121212] border border-gray-800">
-                <div>
-                  <p className="font-medium text-gray-200">Export Transactions</p>
-                  <p className="text-sm text-gray-500 mt-1 max-w-md">Download all your financial data as a CSV file to perform your own risk-benefit analysis in Excel or Google Sheets.</p>
+              <div className="flex flex-col gap-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-[#121212] border border-gray-800">
+                  <div>
+                    <p className="font-medium text-gray-200">Export Transactions</p>
+                    <p className="text-sm text-gray-500 mt-1 max-w-md">Download all your financial data as a CSV file to perform your own risk-benefit analysis in Excel or Google Sheets.</p>
+                  </div>
+                  <button onClick={handleExportCSV} className="px-5 py-2.5 rounded-lg border border-gray-600 text-white text-sm font-medium hover:bg-white hover:text-black hover:border-white transition-all flex items-center gap-2 whitespace-nowrap">
+                    <Download size={16} />
+                    Export to CSV
+                  </button>
                 </div>
-                <button className="px-5 py-2.5 rounded-lg border border-gray-600 text-white text-sm font-medium hover:bg-white hover:text-black hover:border-white transition-all flex items-center gap-2 whitespace-nowrap">
-                  <Download size={16} />
-                  Export to CSV
-                </button>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-[#121212] border border-gray-800">
+                  <div>
+                    <p className="font-medium text-gray-200">Import Transactions</p>
+                    <p className="text-sm text-gray-500 mt-1 max-w-md">Upload a CSV file containing Date, Title, Amount, Type, Category, and Wallet columns to batch import data.</p>
+                  </div>
+                  <div>
+                    <input 
+                      type="file" 
+                      accept=".csv" 
+                      ref={fileInputRef} 
+                      className="hidden" 
+                      onChange={handleImportCSV} 
+                    />
+                    <button onClick={() => fileInputRef.current?.click()} className="px-5 py-2.5 rounded-lg bg-white text-black text-sm font-medium hover:bg-gray-200 transition-all flex items-center gap-2 whitespace-nowrap">
+                      <Upload size={16} />
+                      Import from CSV
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Danger Zone */}

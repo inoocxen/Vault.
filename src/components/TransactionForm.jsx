@@ -3,6 +3,7 @@ import { Plus, Pencil, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useCategory } from '../contexts/CategoryContext';
 import { motion } from 'framer-motion';
 import CustomSelect from './CustomSelect';
+import { useCurrency } from '../contexts/CurrencyContext';
 
 export default function TransactionForm({ 
   formData, 
@@ -14,6 +15,7 @@ export default function TransactionForm({
   wallets = []
 }) {
   const { incomeCategories, expenseCategories } = useCategory();
+  const { formatCurrency, currentCurrency } = useCurrency();
 
   const availableCategories = formData.type === 'in' ? incomeCategories : expenseCategories;
   return (
@@ -61,7 +63,7 @@ export default function TransactionForm({
                 value={formData.wallet_id}
                 onChange={onChange}
                 placeholder="Select Wallet"
-                options={wallets.map(w => ({ value: w.id, label: `${w.name} (฿${w.balance})` }))}
+                options={wallets.map(w => ({ value: w.id, label: `${w.name} (${formatCurrency(w.balance)})` }))}
                 required
               />
             </div>
@@ -91,7 +93,7 @@ export default function TransactionForm({
                 name="amount"
                 value={formData.amount}
                 onChange={onChange}
-                placeholder="Amount ($)"
+                placeholder={`Amount (${currentCurrency})`}
                 min="0"
                 step="0.01"
                 className="w-full bg-transparent border-b border-gray-800 text-white px-2 py-3 text-sm focus:border-white focus:outline-none transition-colors placeholder-gray-600"

@@ -1,18 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { Target, Flame, Trophy, AlertCircle, Info } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { Target, Flame, Trophy, AlertCircle, Info, TrendingUp, Activity } from 'lucide-react';
 import PageWrapper from './animations/PageWrapper';
 import { apiFetch } from '../api';
 import { useTransaction } from '../contexts/TransactionContext';
+import { useCurrency } from '../contexts/CurrencyContext';
 
 // --- Custom Components ---
 const CustomTooltip = ({ active, payload }) => {
+  const { formatCurrency } = useCurrency();
   if (active && payload && payload.length) {
     return (
       <div className="bg-[#121212] border border-gray-800 p-3 rounded-lg shadow-xl">
         <p className="text-gray-300 text-sm font-medium">{payload[0].name}</p>
         <p className="text-white text-base font-semibold mt-1">
-          ฿{payload[0].value.toLocaleString()}
+          {formatCurrency(payload[0].value)}
         </p>
       </div>
     );
@@ -22,7 +24,9 @@ const CustomTooltip = ({ active, payload }) => {
 
 export default function Analytics() {
   const { transactions } = useTransaction();
+  const { formatCurrency } = useCurrency();
   const [kpi, setKpi] = useState({ savings_rate: 0, burn_rate: 0, top_expense: null });
+  const [pieMode, setPieMode] = useState('EXPENSE');
   const [insights, setInsights] = useState([
     {
       type: 'info',
@@ -49,24 +53,75 @@ export default function Analytics() {
       .catch(console.error);
   }, []);
 
-  // Compute Expense Data Dynamically from Context
-  const expenseTransactions = transactions.filter(t => t.type === 'EXPENSE');
-  const groupedExpenses = expenseTransactions.reduce((acc, t) => {
-    const cat = t.category_name || 'Uncategorized';
-    acc[cat] = (acc[cat] || 0) + t.amount;
-    return acc;
-  }, {});
+  // Compute Data Dynamically from Context with useMemo
+  const { chartData, TOTAL_AMOUNT } = useMemo(() => {
+    const filteredTransactions = transactions.filter(t => t.type === pieMode);
+    const groupedData = filteredTransactions.reduce((acc, t) => {
+      const cat = t.category_name || 'Uncategorized';
+      acc[cat] = (acc[cat] || 0) + t.amount;
+      return acc;
+    }, {});
 
-  const colors = ['#FFFFFF', '#D1D5DB', '#9CA3AF', '#6B7280', '#4B5563', '#374151'];
-  const expenseData = Object.entries(groupedExpenses)
-    .sort((a, b) => b[1] - a[1]) // Sort by amount descending
-    .map(([name, value], i) => ({
-      name,
-      value,
-      color: colors[i % colors.length]
+    const colors = pieMode === 'EXPENSE'
+      ? ['#ff003c', '#ff4d79', '#ff80a6', '#ffb3d2', '#ffe6f0', '#ffffff'] // Tech Red
+      : ['#00ff66', '#33ff85', '#66ffa3', '#99ffc2', '#ccffe0', '#ffffff']; // Tech Green
+
+    const data = Object.entries(groupedData)
+      .sort((a, b) => b[1] - a[1]) // Sort by amount descending
+      .map(([name, value], i) => ({
+        name,
+        value,
+        color: colors[i % colors.length]
+      }));
+
+    const total = data.reduce((sum, item) => sum + item.value, 0);
+    return { chartData: data, TOTAL_AMOUNT: total };
+  }, [transactions, pieMode]);
+
+  // For Top Expense KPI
+  const expenseDataForKpi = useMemo(() => {
+    return Object.entries(
+      transactions.filter(t => t.type === 'EXPENSE').reduce((acc, t) => {
+        const cat = t.category_name || 'Uncategorized';
+        acc[cat] = (acc[cat] || 0) + t.amount;
+        return acc;
+      }, {})
+    ).sort((a, b) => b[1] - a[1]);
+  }, [transactions]);
+
+  // Forecasting Logic
+  const { data: forecastData, avg: avgSavings } = useMemo(() => {
+    if (transactions.length === 0) return { data: [], avg: 0 };
+    
+    const totalIncome = transactions.filter(t => t.type === 'INCOME').reduce((sum, t) => sum + t.amount, 0);
+    const totalExpense = transactions.filter(t => t.type === 'EXPENSE').reduce((sum, t) => sum + t.amount, 0);
+    let currentBalance = totalIncome - totalExpense;
+
+    const months = new Set(transactions.map(t => {
+      const d = new Date(t.transaction_date);
+      return `${d.getFullYear()}-${d.getMonth()}`;
     }));
+    const monthCount = Math.max(1, months.size);
+    const avgMonthlySavings = currentBalance / monthCount;
+    
+    const forecast = [];
+    const date = new Date();
+    
+    forecast.push({
+      month: 'Now',
+      balance: currentBalance
+    });
 
-  const TOTAL_EXPENSE = expenseData.reduce((sum, item) => sum + item.value, 0);
+    for (let i = 1; i <= 6; i++) {
+      date.setMonth(date.getMonth() + 1);
+      currentBalance += avgMonthlySavings;
+      forecast.push({
+        month: date.toLocaleString('default', { month: 'short' }),
+        balance: Math.max(0, currentBalance)
+      });
+    }
+    return { data: forecast, avg: avgMonthlySavings };
+  }, [transactions]);
 
   return (
     <PageWrapper className="max-w-6xl mx-auto space-y-8">
@@ -96,7 +151,7 @@ export default function Analytics() {
           </div>
           <p className="text-gray-500 text-sm font-medium uppercase tracking-wider relative z-10">Burn Rate</p>
           <div className="relative z-10">
-            <h3 className="text-4xl font-semibold text-white">${kpi.burn_rate}<span className="text-xl text-gray-500">/day</span></h3>
+            <h3 className="text-4xl font-semibold text-white">{formatCurrency(kpi.burn_rate)}<span className="text-xl text-gray-500">/day</span></h3>
             <p className="text-xs text-gray-500 mt-1">{kpi.burn_rate > 0 ? 'Daily average' : 'No expenses yet'}</p>
           </div>
         </div>
@@ -107,8 +162,8 @@ export default function Analytics() {
           </div>
           <p className="text-gray-500 text-sm font-medium uppercase tracking-wider relative z-10">Top Expense</p>
           <div className="relative z-10">
-            <h3 className="text-2xl font-semibold text-white truncate">{expenseData.length > 0 ? expenseData[0].name : 'N/A'}</h3>
-            <p className="text-xs text-gray-500 mt-1">{expenseData.length > 0 ? `฿${expenseData[0].value.toLocaleString()} total` : 'No data available'}</p>
+            <h3 className="text-2xl font-semibold text-white truncate">{expenseDataForKpi.length > 0 ? expenseDataForKpi[0][0] : 'N/A'}</h3>
+            <p className="text-xs text-gray-500 mt-1">{expenseDataForKpi.length > 0 ? `${formatCurrency(expenseDataForKpi[0][1])} total` : 'No data available'}</p>
           </div>
         </div>
       </section>
@@ -118,12 +173,29 @@ export default function Analytics() {
         
         {/* Left: Donut Chart */}
         <div className="bg-[#121212] border border-gray-800 p-6 rounded-2xl flex flex-col">
-          <h3 className="text-lg font-medium text-gray-400 mb-6">Expense by Category</h3>
+          <div className="flex justify-between items-center mb-6">
+            <h3 className="text-lg font-medium text-gray-400">Category Breakdown</h3>
+            <div className="flex bg-black rounded-lg p-1 border border-gray-800">
+              <button 
+                onClick={() => setPieMode('EXPENSE')} 
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${pieMode === 'EXPENSE' ? 'bg-[#ff003c] text-white' : 'text-gray-500 hover:text-white'}`}
+              >
+                Expense
+              </button>
+              <button 
+                onClick={() => setPieMode('INCOME')} 
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${pieMode === 'INCOME' ? 'bg-[#00ff66] text-black' : 'text-gray-500 hover:text-white'}`}
+              >
+                Income
+              </button>
+            </div>
+          </div>
+          
           <div className="flex-1 w-full relative min-h-[280px]">
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
                 <Pie
-                  data={expenseData.length > 0 ? expenseData : [{ name: 'No Data', value: 1, color: '#1f2937' }]}
+                  data={chartData.length > 0 ? chartData : [{ name: 'No Data', value: 1, color: '#1f2937' }]}
                   cx="50%"
                   cy="50%"
                   innerRadius={85}
@@ -132,17 +204,17 @@ export default function Analytics() {
                   dataKey="value"
                   stroke="none"
                 >
-                  {(expenseData.length > 0 ? expenseData : [{ name: 'No Data', value: 1, color: '#1f2937' }]).map((entry, index) => (
+                  {(chartData.length > 0 ? chartData : [{ name: 'No Data', value: 1, color: '#1f2937' }]).map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                {expenseData.length > 0 && <Tooltip content={<CustomTooltip />} />}
+                {chartData.length > 0 && <Tooltip content={<CustomTooltip />} />}
               </PieChart>
             </ResponsiveContainer>
             {/* Center Label */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-gray-500 text-xs uppercase tracking-wider mb-1">Total</span>
-              <span className="text-2xl font-semibold text-white">฿{TOTAL_EXPENSE.toLocaleString()}</span>
+              <span className="text-gray-500 text-xs uppercase tracking-wider mb-1">Total {pieMode}</span>
+              <span className={`text-2xl font-semibold ${pieMode === 'EXPENSE' ? 'text-[#ff003c]' : 'text-[#00ff66]'}`}>{formatCurrency(TOTAL_AMOUNT)}</span>
             </div>
           </div>
         </div>
@@ -151,18 +223,18 @@ export default function Analytics() {
         <div className="bg-[#121212] border border-gray-800 p-6 rounded-2xl flex flex-col">
           <h3 className="text-lg font-medium text-gray-400 mb-6">Breakdown Details</h3>
           <div className="flex-1 flex flex-col justify-center space-y-6">
-            {TOTAL_EXPENSE > 0 ? (
-              expenseData.filter(item => item.value > 0).map((item, index) => {
-                const percentage = TOTAL_EXPENSE > 0 ? ((item.value / TOTAL_EXPENSE) * 100).toFixed(1) : "0.0";
+            {TOTAL_AMOUNT > 0 ? (
+              chartData.filter(item => item.value > 0).map((item, index) => {
+                const percentage = TOTAL_AMOUNT > 0 ? ((item.value / TOTAL_AMOUNT) * 100).toFixed(1) : "0.0";
                 return (
                   <div key={index} className="space-y-2">
                     <div className="flex justify-between items-end">
                       <div className="flex items-center gap-3">
-                        <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: item.color }}></div>
+                        <div className="w-3 h-3 rounded-sm shadow-[0_0_8px_rgba(255,255,255,0.2)]" style={{ backgroundColor: item.color, boxShadow: `0 0 10px ${item.color}` }}></div>
                         <span className="text-sm font-medium text-gray-200">{item.name}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-sm font-semibold text-white">฿{item.value.toLocaleString()}</span>
+                        <span className="text-sm font-semibold text-white">{formatCurrency(item.value)}</span>
                         <span className="text-xs text-gray-500 ml-2">({percentage}%)</span>
                       </div>
                     </div>
@@ -170,7 +242,7 @@ export default function Analytics() {
                     <div className="w-full h-1 bg-gray-900 rounded-full overflow-hidden">
                       <div 
                         className="h-full rounded-full transition-all duration-1000"
-                        style={{ width: `${percentage}%`, backgroundColor: item.color }}
+                        style={{ width: `${percentage}%`, backgroundColor: item.color, boxShadow: `0 0 10px ${item.color}` }}
                       ></div>
                     </div>
                   </div>
@@ -178,10 +250,56 @@ export default function Analytics() {
               })
             ) : (
               <div className="flex items-center justify-center h-full text-gray-500 text-sm py-8">
-                No expense data to analyze yet.
+                No {pieMode.toLowerCase()} data to analyze yet.
               </div>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* New Section: Financial Forecasting */}
+      <section className="bg-[#121212] border border-gray-800 p-6 rounded-2xl flex flex-col">
+        <div className="flex justify-between items-start mb-6">
+          <div>
+            <h3 className="text-lg font-medium text-white flex items-center gap-2">
+              <TrendingUp size={20} className="text-brand" />
+              Wealth Forecasting (6 Months)
+            </h3>
+            <p className="text-sm text-gray-500 mt-1">
+              Based on your average saving rate of <span className={avgSavings >= 0 ? "text-[#00ff66]" : "text-[#ff003c]"}>{formatCurrency(avgSavings)}/month</span>
+            </p>
+          </div>
+        </div>
+        
+        <div className="flex-1 w-full relative min-h-[300px]">
+          {forecastData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={forecastData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+                <XAxis dataKey="month" stroke="#6b7280" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke="#6b7280" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value >= 1000 ? (value/1000).toFixed(0) + 'k' : value}`} />
+                <Tooltip 
+                  contentStyle={{ backgroundColor: '#121212', borderColor: '#1f2937', borderRadius: '8px' }}
+                  itemStyle={{ color: '#00ff66' }}
+                  formatter={(value) => [`${formatCurrency(value)}`, 'Projected Balance']}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="balance" 
+                  stroke="#00ff66" 
+                  strokeWidth={3}
+                  dot={{ r: 4, fill: '#121212', stroke: '#00ff66', strokeWidth: 2 }}
+                  activeDot={{ r: 6, fill: '#00ff66' }}
+                  strokeDasharray="5 5"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full text-gray-500">
+              <Activity size={32} className="mb-2 opacity-50" />
+              <p>Need more transaction data to forecast.</p>
+            </div>
+          )}
         </div>
       </section>
 

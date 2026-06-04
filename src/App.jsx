@@ -7,6 +7,7 @@ import Transactions from './components/Transactions';
 import Analytics from './components/Analytics';
 import Goals from './components/Goals';
 import Settings from './components/Settings';
+import Loans from './components/Loans';
 import PageWrapper from './components/animations/PageWrapper';
 import AnimatedNumber from './components/animations/AnimatedNumber';
 import { useCurrency } from './contexts/CurrencyContext';
@@ -23,7 +24,8 @@ import {
   FileText,
   PieChart,
   Target,
-  Settings as SettingsIcon
+  Settings as SettingsIcon,
+  HandCoins
 } from 'lucide-react';
 
 const mockRecords = [];
@@ -45,6 +47,7 @@ export default function App() {
   const [wallets, setWallets] = useState([]);
   const [categories, setCategories] = useState({ INCOME: [], EXPENSE: [] });
   const [isAppLoading, setIsAppLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, payload: null, isEditing: false, id: null });
   const [deleteDialog, setDeleteDialog] = useState({ isOpen: false, id: null });
 
@@ -59,12 +62,16 @@ export default function App() {
 
   useEffect(() => {
     setIsAppLoading(true);
+    setApiError(null);
     Promise.all([
       apiFetch('/dashboard/summary').then(setDashboardData),
       apiFetch('/wallets').then(setWallets),
       apiFetch('/categories').then(setCategories)
     ])
-    .catch(console.error)
+    .catch((err) => {
+      console.error(err);
+      setApiError(err.message || 'Connection failed');
+    })
     .finally(() => setIsAppLoading(false));
   }, [activeTab]); // Refresh when tab changes
 
@@ -160,9 +167,9 @@ export default function App() {
     <div className="flex h-screen bg-dark-bg text-text-primary overflow-hidden">
       
       {/* Sidebar */}
-      <aside className="w-64 border-r border-dark-border flex flex-col p-6">
+      <aside className="w-64 border-r border-dark-border bg-dark-card flex flex-col p-6 z-10 shrink-0 relative">
         <div className="mb-12">
-          <h1 className="text-3xl font-bold tracking-tighter">Vault.</h1>
+          <h1 className="text-4xl font-mono font-bold tracking-tighter text-brand">Vault.</h1>
         </div>
         
         <nav className="flex-1">
@@ -214,6 +221,15 @@ export default function App() {
             </li>
             <li>
               <button 
+                onClick={() => setActiveTab('loans')}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'loans' ? 'bg-dark-card text-brand' : 'text-text-secondary hover:text-white hover:bg-white/5'}`}
+              >
+                <HandCoins size={20} />
+                <span className="font-medium">Loans</span>
+              </button>
+            </li>
+            <li>
+              <button 
                 onClick={() => setActiveTab('settings')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'settings' ? 'bg-dark-card text-brand' : 'text-text-secondary hover:text-white hover:bg-white/5'}`}
               >
@@ -227,10 +243,27 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 p-8 overflow-y-auto no-scrollbar relative">
-        {isAppLoading && (
+        {isAppLoading && !apiError && (
           <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0A0A0A]/80 backdrop-blur-sm transition-opacity duration-300">
             <div className="w-10 h-10 border-4 border-gray-700 border-t-white rounded-full animate-spin"></div>
             <p className="mt-4 text-sm text-gray-500 font-medium animate-pulse">Syncing Vault Data...</p>
+          </div>
+        )}
+
+        {apiError && (
+          <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-dark-bg/95 transition-opacity duration-300">
+            <div className="glass-card p-10 flex flex-col items-center text-center max-w-md">
+              <div className="text-red-500 mb-4">
+                <svg className="w-16 h-16 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <h2 className="text-2xl font-mono font-bold text-white mb-2">Connection Error</h2>
+              <p className="text-text-secondary font-mono text-sm">{apiError}</p>
+              <button onClick={() => window.location.reload()} className="mt-6 px-8 py-3 bg-brand text-dark-bg font-mono font-bold rounded-md hover:bg-brand/90 transition-colors">
+                Retry_Connection()
+              </button>
+            </div>
           </div>
         )}
         
@@ -265,10 +298,10 @@ export default function App() {
             <PageWrapper key="dashboard" className="max-w-6xl mx-auto space-y-8">
               
               {/* Section 1: Top Cards */}
-          <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 relative z-10">
             <div className="lg:col-span-2 glass-card p-8 flex flex-col justify-center">
-              <p className="text-text-secondary font-medium mb-2 uppercase tracking-wider text-sm">Total Balance</p>
-              <h2 className="text-5xl font-semibold">{formatCurrency(currentBalance)}</h2>
+              <p className="text-text-secondary font-medium mb-2 uppercase tracking-wider text-sm font-mono">Total Balance</p>
+              <h2 className="text-6xl font-mono font-bold text-brand pb-2">{formatCurrency(currentBalance)}</h2>
               <div className="mt-4 flex gap-4 text-sm">
                 <div className="flex items-center gap-1 text-green-400">
                   <ArrowUpRight size={16} />
@@ -292,7 +325,7 @@ export default function App() {
                         <p className="text-xs text-text-secondary">{new Date(record.transaction_date || record.date).toLocaleDateString()}</p>
                       </div>
                       <div className={`font-medium ${record.type === 'INCOME' ? 'text-green-400' : 'text-text-primary'}`}>
-                        {record.type === 'INCOME' ? '+' : '-'}฿{Math.abs(record.amount).toLocaleString()}
+                        {record.type === 'INCOME' ? '+' : '-'}{formatCurrency(Math.abs(record.amount))}
                       </div>
                     </div>
                   ))
@@ -333,7 +366,7 @@ export default function App() {
                         <td className="py-3 text-gray-200">{t.title || t.description || t.category_name}</td>
                         <td className="py-3 text-text-secondary">{t.type === 'INCOME' ? 'Income' : 'Expense'}</td>
                         <td className={`py-3 text-right font-medium ${t.type === 'INCOME' ? 'text-green-400' : 'text-red-400'}`}>
-                          {t.type === 'INCOME' ? '+' : '-'}฿{Math.abs(t.amount).toLocaleString()}
+                          {t.type === 'INCOME' ? '+' : '-'}{formatCurrency(Math.abs(t.amount))}
                         </td>
                         <td className="py-3">
                           <div className="flex items-center justify-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
@@ -384,6 +417,7 @@ export default function App() {
           {activeTab === 'transactions' && <Transactions key="transactions" />}
           {activeTab === 'analytics' && <Analytics key="analytics" />}
           {activeTab === 'goals' && <Goals key="goals" />}
+          {activeTab === 'loans' && <Loans key="loans" />}
           {activeTab === 'settings' && <Settings key="settings" />}
         </AnimatePresence>
       </main>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useCurrency } from '../contexts/CurrencyContext';
 import {
   AreaChart,
   Area,
@@ -30,15 +31,16 @@ const processChartData = (transactions) => {
 };
 
 const CustomTooltip = ({ active, payload, label }) => {
+  const { formatCurrency } = useCurrency();
   if (active && payload && payload.length) {
     return (
       <div className="bg-[#121212] border border-[#262626] rounded-xl px-4 py-3 shadow-xl">
         <p className="text-gray-400 text-xs mb-1">{label}</p>
         <p className="text-white font-semibold text-lg text-green-400">
-          Income: ฿{payload[0]?.value.toLocaleString()}
+          Income: {formatCurrency(payload[0]?.value || 0)}
         </p>
         <p className="text-white font-semibold text-lg text-red-400">
-          Expense: ฿{payload[1]?.value.toLocaleString()}
+          Expense: {formatCurrency(payload[1]?.value || 0)}
         </p>
       </div>
     );
@@ -48,6 +50,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function FinancialChart({ transactions = [] }) {
   const chartData = processChartData(transactions);
+  const { formatCurrency } = useCurrency();
 
   return (
     <div className="w-full h-full min-h-[300px]">
@@ -90,7 +93,7 @@ export default function FinancialChart({ transactions = [] }) {
             tick={{ fill: '#6B7280', fontSize: 12 }} 
             dx={-10} 
             width={80}
-            tickFormatter={(value) => '฿' + value.toLocaleString()} 
+            tickFormatter={(value) => formatCurrency(value)} 
           />
           
           <Tooltip 

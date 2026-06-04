@@ -3,12 +3,14 @@ import { Target, Plus, TrendingUp, Clock, AlertCircle, Trash2 } from 'lucide-rea
 import { apiFetch } from '../api';
 import PageWrapper from './animations/PageWrapper';
 import CustomSelect from './CustomSelect';
+import { useCurrency } from '../contexts/CurrencyContext';
 
 // --- Mock Data ---
 const MOCK_GOALS = [];
 
 export default function Goals() {
   const [goals, setGoals] = useState([]);
+  const { formatCurrency, currentCurrency } = useCurrency();
   
   // Modal State
   const [showGoalModal, setShowGoalModal] = useState(false);
@@ -120,8 +122,8 @@ export default function Goals() {
         <div>
           <h2 className="text-3xl font-semibold text-white">Savings & Goals</h2>
           <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-5xl font-semibold text-white">฿{totalSaved.toLocaleString()}</span>
-            <span className="text-xl text-gray-500 font-medium">/ ฿{totalTarget.toLocaleString()}</span>
+            <span className="text-5xl font-semibold text-white">{formatCurrency(totalSaved)}</span>
+            <span className="text-xl text-gray-500 font-medium">/ {formatCurrency(totalTarget)}</span>
           </div>
           <p className="text-sm text-gray-500 mt-2">Overall progression towards your financial reality.</p>
         </div>
@@ -158,8 +160,8 @@ export default function Goals() {
                     <Trash2 size={16} />
                   </button>
                   <div className="text-right ml-4">
-                    <p className="text-xl font-semibold text-white">฿{goal.currentAmount.toLocaleString()}</p>
-                    <p className="text-xs text-gray-500 mt-1">/ ฿{goal.targetAmount.toLocaleString()}</p>
+                    <p className="text-xl font-semibold text-white">{formatCurrency(goal.currentAmount)}</p>
+                    <p className="text-xs text-gray-500 mt-1">/ {formatCurrency(goal.targetAmount)}</p>
                   </div>
                 </div>
 
@@ -229,7 +231,7 @@ export default function Goals() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Target Amount (฿)</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Target Amount ({currentCurrency})</label>
                 <input 
                   type="number" 
                   value={goalForm.targetAmount} 
@@ -277,7 +279,7 @@ export default function Goals() {
           <div className="bg-[#121212] border border-gray-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl">
             <h3 className="text-xl font-medium text-white mb-2">Delete Goal</h3>
             <p className="text-sm text-gray-400 mb-6">
-              This goal has an accumulated balance of <strong className="text-white">฿{goalToDelete.currentAmount.toLocaleString()}</strong>. Please select a wallet to refund these funds to.
+              This goal has an accumulated balance of <strong className="text-white">{formatCurrency(goalToDelete.currentAmount)}</strong>. Please select a wallet to refund these funds to.
             </p>
             <form onSubmit={(e) => { e.preventDefault(); executeDelete(goalToDelete.id, refundWalletId); }} className="space-y-4">
               <div>
